@@ -3,6 +3,7 @@ import streamlit as st
 
 from extract import read_pdf, split_questions
 from load_bank import read_bank
+from revision import revision_list
 from similar import find_similar
 from syllabus import match_topics, read_syllabus
 
@@ -23,7 +24,7 @@ if syllabus_file:
         with st.expander("Syllabus topics"):
             st.dataframe(topics, hide_index=True)
 
-questions, sources = [], []
+questions, sources, marks = [], [], []
 
 for file in files:
     st.subheader(file.name)
@@ -42,6 +43,8 @@ for file in files:
 
     questions += table["question"].astype(str).tolist()
     sources += [file.name] * len(table)
+    column = table["marks"] if "marks" in table.columns else pd.Series([None] * len(table))
+    marks += pd.to_numeric(column, errors="coerce").tolist()
     st.write(f"{len(table)} questions found")
     st.dataframe(table, hide_index=True)
 
@@ -68,3 +71,10 @@ if questions and topics is not None and not topics.empty:
         st.success("Every topic has at least one question.")
     else:
         st.dataframe(missing, hide_index=True)
+
+if questions:
+    st.header("Revision list")
+    st.caption("Ordered by how many similar questions appear, then by marks. It is not a prediction.")
+    plan = revision_list(questions, marks)
+    st.dataframe(plan, hide_index=True)
+    st.download_button("Download revision list", plan.to_csv(index=False).encode("utf-8-sig"), "revision_list.csv", "text/csv")
